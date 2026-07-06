@@ -1,0 +1,89 @@
+@host = http://localhost:4004
+@service = {{host}}/odata/v4/order
+
+### List Customers
+GET {{service}}/Customers
+
+### List Orders
+GET {{service}}/Orders
+
+### Get one Order with expanded items
+GET {{service}}/Orders(7a2c8e1f-3b4d-4c5e-8f6a-000000000001)?$expand=items
+
+### List OrderItems
+GET {{service}}/OrderItems
+
+### --- before("CREATE", OrderItems) validation ---
+
+### Invalid: missing product -> expect 400
+POST {{service}}/OrderItems
+Content-Type: application/json
+
+{
+  "order_ID": "7a2c8e1f-3b4d-4c5e-8f6a-000000000001",
+  "quantity": 3
+}
+
+### Invalid: quantity <= 0 -> expect 400
+POST {{service}}/OrderItems
+Content-Type: application/json
+
+{
+  "order_ID": "7a2c8e1f-3b4d-4c5e-8f6a-000000000001",
+  "product": "Widget D",
+  "quantity": 0
+}
+
+### Valid: create OrderItem -> expect 201
+POST {{service}}/OrderItems
+Content-Type: application/json
+
+{
+  "order_ID": "7a2c8e1f-3b4d-4c5e-8f6a-000000000001",
+  "product": "Widget D",
+  "quantity": 4
+}
+
+### Deep insert: new Order with nested items (checks whether OrderItems
+### before-handler validation cascades to nested rows)
+POST {{service}}/Orders
+Content-Type: application/json
+
+{
+  "customer_ID": "4d1b6f2e-8a3c-4e2a-9b1d-000000000003",
+  "createdAt": "2026-07-06T10:00:00Z",
+  "items": [
+    { "product": "Widget E", "quantity": 2 },
+    { "product": "Widget F", "quantity": 0 }
+  ]
+}
+
+### --- Module 3 actions/functions ---
+
+### submitOrder: valid order -> expect "Order submitted successfully"
+POST {{service}}/submitOrder
+Content-Type: application/json
+
+{
+  "orderID": "7a2c8e1f-3b4d-4c5e-8f6a-000000000001"
+}
+
+### submitOrder: missing orderID -> expect 400
+POST {{service}}/submitOrder
+Content-Type: application/json
+
+{}
+
+### submitOrder: unknown orderID -> expect 404
+POST {{service}}/submitOrder
+Content-Type: application/json
+
+{
+  "orderID": "00000000-0000-0000-0000-000000000000"
+}
+
+### totalItems: sum quantities for an order -> expect 7 (5 + 2)
+GET {{service}}/totalItems(orderID=7a2c8e1f-3b4d-4c5e-8f6a-000000000001)
+
+### totalItems: missing orderID -> expect 400
+GET {{service}}/totalItems(orderID=null)
